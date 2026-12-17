@@ -62,6 +62,8 @@ export async function handleApi(request, env, classification) {
 
     if (path === "/api/book") {
       if (request.method !== "POST") return methodNotAllowed("POST");
+      const limited = await bookingRateLimited(request, env, path);
+      if (limited) return limited;
       return await handleBook(request, env, classification);
     }
 
@@ -69,6 +71,33 @@ export async function handleApi(request, env, classification) {
   } catch (err) {
     return await failure(env, path, err);
   }
+}
+
+/**
+ * Throttles POST /api/book per caller IP with the BOOK_LIMITER binding
+ * (Workers Rate Limiting, set in wrangler.toml). No binding, no limit: a fork
+ * that has not configured one keeps working exactly as before. A limiter that
+ * errors lets the request through, because a broken throttle must not take
+ * bookings down. Returns a 429 response, or null to carry on.
+ */
+async function bookingRateLimited(request, env, path) {
+  const limiter = env?.BOOK_LIMITER;
+  if (!limiter || typeof limiter.limit !== "function") return null;
+  const key = request.headers.get("cf-connecting-ip") || "unknown";
+  let success = true;
+  try {
+    ({ success } = await limiter.limit({ key }));
+  } catch (err) {
+    console.error(JSON.stringify({ log: "book_limiter_failed", error: String(err?.message || err) }));
+    return null;
+  }
+  if (success) return null;
+  await recordIncident(env, { path, kind: "rate_limit", detail: "POST /api/book throttled" });
+  const response = jsonError(429, "rate_limited", "Too many booking attempts from this address.", {
+    next_action: "Wait a minute, then call POST /api/book once with the slot you want.",
+  });
+  response.headers.set("retry-after", "60");
+  return response;
 }
 
 async function handleBook(request, env, classification) {

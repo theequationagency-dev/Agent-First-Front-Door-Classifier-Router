@@ -12,7 +12,7 @@
  * fall back to console.log so the failure is still visible in `wrangler tail`.
  */
 
-import { deleteLogsBefore } from "./db.js";
+import { deleteLogsBefore, anonymiseBookingsBefore } from "./db.js";
 
 export const INCIDENT_KINDS = [
   "rate_limit",
@@ -101,6 +101,31 @@ export async function recordIncident(env, { path = null, kind = "other", detail 
  * throws.
  */
 export async function purgeOldLogs(env, now = Date.now()) {
+  const logs = await purgeRequestLogs(env, now);
+  const bookings = await purgeOldBookings(env, now);
+  return bookings ? { ...logs, ...bookings } : logs;
+}
+
+/**
+ * Bookings hold names and email addresses. They are kept until the operator
+ * chooses a window: with BOOKING_RETENTION_DAYS set, bookings older than that
+ * have those fields cleared. Unset means nothing is touched (returns null),
+ * because how long to keep customer records is a business decision.
+ */
+export async function purgeOldBookings(env, now = Date.now()) {
+  const days = Number.parseInt(env?.BOOKING_RETENTION_DAYS ?? "", 10);
+  if (!Number.isFinite(days) || days < 1) return null;
+  const keepDays = Math.min(days, 3650);
+  try {
+    const changed = await anonymiseBookingsBefore(env, { cutoff: Math.floor(now / 1000) - keepDays * 86400 });
+    return { booking_keep_days: keepDays, bookings_anonymised: changed };
+  } catch (err) {
+    console.error(JSON.stringify({ log: "booking_purge_failed", error: String(err?.message || err) }));
+    return { booking_keep_days: keepDays, bookings_anonymised: 0, booking_purge_ok: false };
+  }
+}
+
+async function purgeRequestLogs(env, now) {
   const days = Number.parseInt(env?.LOG_RETENTION_DAYS ?? "", 10);
   const keepDays = Number.isFinite(days) && days >= 1 ? Math.min(days, 3650) : 30;
   const cutoff = Math.floor(now / 1000) - keepDays * 86400;

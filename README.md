@@ -383,12 +383,13 @@ trusting the ruleset.
 
 - **No notification path.** A booking lands in D1 and emails nobody. Wire that
   up before taking real traffic.
-- **No rate limiting on `/api/book`.** The `rate_limit` incident kind exists
-  and origin 429s are recorded, but the Worker does not throttle callers.
-- **Retention covers the logs only.** The cron trigger deletes old
-  `request_log` and `incidents` rows (`LOG_RETENTION_DAYS`). `bookings` holds
-  names and email addresses and nothing deletes them; with `BOOKING_URL` set
-  nothing is written there in the first place.
+- **Booking retention is opt-in.** The cron trigger deletes old `request_log`
+  and `incidents` rows (`LOG_RETENTION_DAYS`). For `bookings`, set
+  `BOOKING_RETENTION_DAYS` and the same cron clears names, emails and notes on
+  bookings older than that (the slot stays claimed). Unset, bookings are kept.
+- **The MCP `book_consult` tool is not throttled.** `POST /api/book` is, per IP,
+  through the `BOOK_LIMITER` binding in `wrangler.toml` (5 a minute; a 429 is
+  logged as a `rate_limit` incident). The MCP Worker has no limiter yet.
 - **Admin auth is a shared secret.** Fine for one operator; put Cloudflare
   Access in front of `/admin/*` if you want SSO.
 

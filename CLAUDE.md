@@ -11,7 +11,7 @@ failure this project exists to fix.
 ## Commands
 
 ```sh
-npm test             # 76 tests. No network, no wrangler, no Cloudflare account
+npm test             # 80 tests. No network, no wrangler, no Cloudflare account
 npm run build:check  # both Workers must bundle; needs no credentials
 npm run dev          # router Worker  :8787
 npm run dev:mcp      # MCP Worker     :8788 (shares the local D1)
@@ -128,5 +128,5 @@ over a real HTTP server, to prove a real client can connect.
 ## Known gaps
 
 Documented in the README under "Not done yet": no booking notification, no
-rate limiting on `/api/book`, no retention for `bookings` (`request_log` and
-`incidents` are purged by the cron trigger), admin auth is a shared secret.
+throttle on the MCP `book_consult` tool, booking retention only when
+`BOOKING_RETENTION_DAYS` is set, admin auth is a shared secret.

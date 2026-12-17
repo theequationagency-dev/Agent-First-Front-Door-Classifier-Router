@@ -36,6 +36,18 @@ migrations_dir = "migrations"
 # pattern = "example.com/*"
 # zone_name = "example.com"
 
+# Per-IP throttle on POST /api/book (Workers Rate Limiting). Remove this block
+# to turn the throttle off. namespace_id is any number unique in the account.
+[[ratelimits]]
+name = "BOOK_LIMITER"
+namespace_id = "1101"
+simple = { limit = 5, period = 60 }
+
+# Daily, 04:17 UTC: delete request_log rows older than LOG_RETENTION_DAYS and,
+# if BOOKING_RETENTION_DAYS is set, clear names and emails on old bookings.
+[triggers]
+crons = ["17 4 * * *"]
+
 # ADMIN_TOKEN gates /admin/classification-report. It is a secret, not a var:
 #   wrangler secret put ADMIN_TOKEN
 # For local dev put it in .dev.vars (gitignored).

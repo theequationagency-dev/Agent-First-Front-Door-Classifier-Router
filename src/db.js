@@ -236,3 +236,21 @@ export async function deleteLogsBefore(env, { logCutoff, incidentCutoff }) {
     incidents_deleted: inc?.meta?.changes ?? 0,
   };
 }
+
+/**
+ * Clears the personal fields (name, email, notes) of bookings created before
+ * `cutoff` (unix seconds). The row stays, so the slot it claimed stays
+ * claimed and the booking count is still right. Returns rows changed.
+ */
+export async function anonymiseBookingsBefore(env, { cutoff }) {
+  const result = await run(env, "anonymiseBookingsBefore", (db) =>
+    db
+      .prepare(
+        `UPDATE bookings SET name = '(removed)', email = '(removed)', notes = NULL
+         WHERE created_at < ? AND email != '(removed)'`
+      )
+      .bind(cutoff)
+      .run()
+  );
+  return result?.meta?.changes ?? 0;
+}
