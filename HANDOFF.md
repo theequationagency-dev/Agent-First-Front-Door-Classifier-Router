@@ -18,7 +18,7 @@ Branch `claude/front-door-router-finish`, built on `main` (which already holds t
 | Route `theequation.agency/*` | already in the config; adding it puts the Worker in front of the live site |
 | Booking | goes to the Cal.com link in `BOOKING_URL`, so `/api/book` is off there |
 
-## Open decisions (Victor)
+## Open decisions (owner)
 - Whether to put this in front of theequation.agency at all, and when.
 - How long to keep booking names and emails (`BOOKING_RETENTION_DAYS`), only relevant if `/api/book` is used instead of Cal.com.
 - Whether to deploy the MCP server (no `MCP_SERVER_URL` yet).
